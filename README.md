@@ -11,8 +11,8 @@ of `Src/{Labels,Instructions,Utils,Rules,Memory,Machine,Indist,Reachability,Test
 and `Strategies/{BespokeGenerator,TypeBasedGenerator}.v`, the parts the property and the
 generators use). The shared runner, test loop and property combinators come from
 [etna-lean-lib](https://github.com/alpaylan/etna-lean-lib).
-One more strategy, in the `basalt/` subpackage, runs the same property under a Basalt generator
-([Basalt strategy](#basalt-strategy)).
+Two more strategies, in the `basalt/` subpackage, run the same property under Basalt generators,
+and each of them also under each of Basalt's backends ([Basalt strategies](#basalt-strategies)).
 Part of [ephyra](https://github.com/datadog-labs/ephyra) (bug quantification).
 
 ## Usage
@@ -65,7 +65,7 @@ shrinking included, takes under 3.5 s of wall time). The shrunk
 2,041-3,764 (median 3,474) with Rocq's shrinker; as `repr` (multi-line) 378-969 bytes, from
 2,475-4,462 (the unshrunk counterexamples are up to 4,694). `etna.toml` uses
 `basaltVariationSized`'s shrunk counterexample instead where it is shorter (21 of the 66), so its
-witnesses are 271-765 bytes (median 553; [Basalt strategy](#basalt-strategy)).
+witnesses are 271-765 bytes (median 553; [Basalt strategies](#basalt-strategies)).
 
 Rocq's shrinker is kept as `shrinkVSState` (a port of `Src/Shrinking.v`; `rocqShrinkable` is it
 as a `Shrinkable` instance, not registered, for a `local instance`): it shrinks only the register
@@ -93,8 +93,8 @@ marauders reset                       # back to the correct code
 etna-cli does the same: it runs marauders `reset_all` + `set_variant` for the task's mutation,
 then the build steps (`lake build`), then the `solve` step
 (`lake exe etna IFC active ${property} ${strategy} --seed ${seed}`, run in `${workload_path}`; for
-the Basalt strategy also `lake build` in `basalt/` and `lake exe etna_basalt ...` there, see
-[Basalt strategy](#basalt-strategy)).
+the Basalt strategies also the build steps in `basalt/` and `etna_basalt ...` there, see
+[Basalt strategies](#basalt-strategies)).
 
 `Impl.lean` holds only the rule table `default_table` (Rocq's `Machine.v` table, the only code the
 Rocq mutants change). Each of the 70 mutants is a Rocq `(*!! name *)` table entry under the same
@@ -124,12 +124,18 @@ EtnaLean/IFC/Registry.lean      the workload value for the runner (variant `acti
 Main.lean                       the runner (`Etna.runMain [IFC.workload]`)
 EtnaLean/IFC/Lib/               correctness proofs (lean_lib IFCProofs, below)
 etna.toml, steps.json, marauder.toml   Etna metadata
-basalt/                         the Basalt strategy (a separate Lake package; "Basalt strategy")
+basalt/                         the Basalt strategies (a separate Lake package; "Basalt strategies")
   BasaltIFC/Gen.lean            the generator
   BasaltIFC/Props.lean          the property as a Basalt property
   BasaltIFC/Main.lean           the runner `etna_basalt`
+  BasaltIFC/Naive.lean          the weaker generator `basaltNaiveInstr`
+  BasaltIFC/Modes.lean          the `<generator><Mode>` strategies (run by `etna_basalt`)
+  BasaltIFC/FuzzMain.lean       the fuzz executable `basalt_fuzz` (Basalt's `fuzz-run/build.sh`)
+  BasaltIFC/PlainMain.lean      `basalt_plain`: uninstrumented random testing; `bytes`, `record`
+  BasaltIFC/BytesBackend.lean   `basalt_plain`'s `bytes` backend
+  etna-measure.py, measures.py   the `sample` capability of the `<generator><Mode>` strategies
 results/ifc-seed0.jsonl         the seed-0 campaign (below)
-results/ifc-basalt-seed0.jsonl  the Basalt strategy's campaign
+results/ifc-basalt-seed0.jsonl  `basaltVariationSized`'s campaign
 ```
 
 - **Property**: `SSNI_smart`, Rocq's `propSSNI_smart default_table` (single-step
@@ -153,8 +159,9 @@ results/ifc-basalt-seed0.jsonl  the Basalt strategy's campaign
     variation are drawn independently, so they are almost never indistinguishable, and almost
     every input is discarded (0 tests in 10^6 attempts on the correct code at seed 0; the Rocq
     generator also gives up, see below).
-  - `basaltVariationSized`: a Basalt generator, in the `basalt/` subpackage
-    ([Basalt strategy](#basalt-strategy)).
+  - `basaltVariationSized` and `basaltNaiveInstr`: Basalt generators, in the `basalt/` subpackage,
+    and `<generator><Mode>`, one of them under one of Basalt's backends
+    ([Basalt strategies](#basalt-strategies)).
 
   The generators call the memory operations and the lattice but not the rule table, the only
   mutated code, so the inputs do not depend on the active mutant.
@@ -246,7 +253,7 @@ each mutant ran as `active` after `marauders set`).
   under 0.2 s): all but `OpBRet_8`, `OpBRet_9`, `OpWrite_8` and `OpWrite_9`, the same four as Rocq.
 - **`typeBased`** finds **0/70**: it gives up on every table (0 tests, about 35 s per run).
 - `basaltVariationSized` (campaign in `results/ifc-basalt-seed0.jsonl`) finds the same **66/70**:
-  see [Basalt strategy](#basalt-strategy).
+  see [Basalt strategies](#basalt-strategies).
 
 | opcode | mutants: tests to the failure (`bespoke`, seed 0; `-` not found) |
 |---|---|
@@ -300,12 +307,13 @@ line of the variant's header in `EtnaLean/IFC/Impl.lean`, symbol `IFC.default_ta
 generated by `etna workload doc`; they also list the four inactive tasks (without a witness),
 which etna-cli does not run.
 
-## Basalt strategy
+## Basalt strategies
 
-One more strategy, `basaltVariationSized`, runs the same property (the active `Impl.lean`'s
+Two more strategies, `basaltVariationSized` and `basaltNaiveInstr`, run the same property (the active `Impl.lean`'s
 `Spec.props`, called, not copied) under [Basalt](https://github.com/hgoldstein95/basalt) (commit
-`ffca97ec79534b2f75b50058cfb8655a24416920`), a library of random generators for PBT, as
-etna-lean-stlc's and etna-lean-systemf's Basalt strategies do.
+`08d314691a93f5c749e1bf578cc0b4d1736104d6`), a library of random generators for PBT, as
+etna-lean-stlc's and etna-lean-systemf's Basalt strategies do. Each generator also runs under each
+of Basalt's backends, as the strategy `<generator><Mode>` ([Basalt's backends](#basalts-backends)).
 
 **Packaging.** As in etna-lean-systemf: Basalt requires Mathlib (`v4.36.0`) and SplitMix, so it
 lives in its own Lake package, `basalt/` (`basalt/lakefile.lean`, its own `lake-manifest.json`, the
@@ -341,6 +349,11 @@ The generator uses the root package's data types, memory operations and `bespoke
 the active mutant. The property draws its one `Variation SState` argument from the generator,
 then `assume`s on `none` and `check`s on `some b` (`basalt/BasaltIFC/Props.lean`).
 
+`basaltNaiveInstr` (`basalt/BasaltIFC/Naive.lean`) is `basaltVariationSized` with the instruction
+drawn without looking at the state: one of the 20 instructions uniformly, its registers uniform
+indices, as in the generator ladder of Hriţcu et al. ("Testing noninterference, quickly"). An
+instruction that cannot step is then a discard rather than a test: a weaker generator.
+
 **Running.** When running standalone, fetch Mathlib's build cache in `basalt/` once before the first
 Basalt build (under etna-cli the setup step does it, below); without it Lake builds Mathlib from
 source:
@@ -349,7 +362,7 @@ source:
 cd basalt
 lake exe cache get
 lake build
-lake exe etna_basalt IFC active <property|all> basaltVariationSized [--seed N] [--attempts N]
+lake exe etna_basalt IFC active <property|all> <basaltVariationSized|basaltNaiveInstr> [--seed N] [--attempts N]
                      [--shrink] [--shrink-steps N]
 ```
 
@@ -363,15 +376,17 @@ with etna-lean-lib's greedy shrinker and the root package's `Shrinkable (Variati
 (`shrinkVariation`, the root runner's `shrunk`).
 
 `steps.json` keys its setup, build and solve steps on the strategy (a `Match` over the tags
-`plausible` and `basalt`), as etna-lean-systemf's. For `basaltVariationSized`, setup fetches
-Mathlib's cache in `basalt/` once per workload checkout (`"once": true`) and the build runs
-`lake build` at the root and then in `basalt/`; for a Plausible strategy both are no-ops beyond the
-root `lake build`, so a Plausible experiment never downloads or builds Mathlib. etna-cli builds
-before each task whose strategy needs a different build than the last one, so Basalt is built
-outside the timed solve. Solve runs `lake exe etna ...` at the root or `lake exe etna_basalt ...` in
-`basalt/`. This needs etna-cli 0.2.1 or later (strategy-keyed builds).
+`plausible`, `basalt` and `basaltModes`). For a Basalt strategy, setup fetches Mathlib's cache in
+`basalt/` once per workload checkout (`"once": true`) and the build runs `lake build` at the root and
+then `lake build etna_basalt basalt_plain` in `basalt/`, and for a `<generator><Mode>` strategy also
+Basalt's `fuzz-run/build.sh` (below); for a Plausible strategy both are no-ops beyond the root `lake
+build`, so a Plausible experiment never downloads or builds Mathlib. etna-cli builds before each task
+whose strategy needs a different build than the last one, so Basalt is built outside the timed solve.
+Solve runs `lake exe etna ...` at the root or the built `basalt/.lake/build/bin/etna_basalt ...`. This
+needs etna-cli 0.2.1 or later (strategy-keyed builds, alpaylan/etna-cli#87; 0.2.0 rejects a `Match`
+on the strategy in build steps).
 
-**Results.** `results/ifc-basalt-seed0.jsonl`: every variant, seed 0, 10^5 attempts, with
+**Results.** `results/ifc-basalt-seed0.jsonl` (Basalt `ffca97e`): every variant, seed 0, 10^5 attempts, with
 `--shrink` (71 runs; the `variant` field is the activated mutant, `base` for the correct code).
 
 - Base code: passes 10^5 attempts (70,374 tests, 29,626 discards) and 10^6 (703,540 tests,
@@ -409,6 +424,29 @@ outside the timed solve. Solve runs `lake exe etna ...` at the root or `lake exe
 | `OpPGetOff` | `_1` 8, `_2` 384 |
 | `OpMSize` | `_1` 233, `_2` 29, `_3` 29, `_4` 4,399 |
 | `OpMov` | `_1` 9, `_2` 106 |
+
+### Basalt's backends
+
+`<generator><Mode>`, for each Basalt generator above and `Mode` one of `Plain`, `Bytes`, `Random`,
+`Fuzz`, `FuzzCmp`, `Hybrid`, `HybridCmp`, runs the property `<generator>/<property>` under one of
+Basalt's backends (Basalt's `fuzz-run/README.md`; the list is `basalt/BasaltIFC/Modes.lean`'s): `Plain`
+is random testing in the uninstrumented `basalt_plain`, `Bytes` Basalt's byte-level decoder on random
+bytes there, and the others run in the fuzz executable `basalt/fuzz-run/basalt_fuzz` (random testing
+with coverage counted, coverage-guided fuzzing with libFuzzer, with `--cmp`, `--hybrid`, or both). The
+fuzz executable is built by Basalt's `fuzz-run/build.sh` with the workload as the code under test:
+
+```
+cd basalt
+FUZZ_PKG=. FUZZ_EXE=basalt_fuzz FUZZ_UNDER_TEST=.. .lake/packages/basalt/fuzz-run/build.sh
+.lake/build/bin/etna_basalt IFC active <property|all> basaltNaiveInstrFuzz [--seed N] [--attempts N]
+```
+
+Such a build (`-Kfuzz=1`) compiles the workload with SanitizerCoverage into `.lake/build-fuzz`, in
+both packages, so the ordinary build is left as it was. Unlike the in-process strategies, a
+`<generator><Mode>` run has no test budget unless `--attempts` is given (the experiment's timeout
+stops it), and `--attempts N` becomes the backend's `-runs=N`. `size` is `null`. The `sample`
+capability (`basalt/etna-measure.py`, `basalt/measures.py`) measures what such a strategy generates
+on the unmutated workload.
 
 ## Proofs
 

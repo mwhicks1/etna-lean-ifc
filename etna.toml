@@ -2,7 +2,26 @@ name = "ifc-lean"
 language = "Lean"
 description = "Information-flow control (IFC) abstract machine property-based testing workload (Lean 4, Plausible and Basalt)."
 
-strategies = ["bespoke", "typeBased", "basaltVariationSized"]
+strategies = [
+  "bespoke",
+  "typeBased",
+  "basaltVariationSized",
+  "basaltNaiveInstr",
+  "basaltVariationSizedPlain",
+  "basaltVariationSizedBytes",
+  "basaltVariationSizedRandom",
+  "basaltVariationSizedFuzz",
+  "basaltVariationSizedFuzzCmp",
+  "basaltVariationSizedHybrid",
+  "basaltVariationSizedHybridCmp",
+  "basaltNaiveInstrPlain",
+  "basaltNaiveInstrBytes",
+  "basaltNaiveInstrRandom",
+  "basaltNaiveInstrFuzz",
+  "basaltNaiveInstrFuzzCmp",
+  "basaltNaiveInstrHybrid",
+  "basaltNaiveInstrHybridCmp",
+]
 
 mutations = [
   "OpLab_1",

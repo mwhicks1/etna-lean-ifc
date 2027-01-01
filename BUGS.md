@@ -156,9 +156,9 @@ Total mutations: 70
 
 ## Framework Coverage
 
-| Property | bespoke | typeBased | basaltVariationSized |
-|----------|--------:|----------:|---------------------:|
-| `SSNI_smart` | ✓ | ✓ | ✓ |
+| Property | bespoke | typeBased | basaltVariationSized | basaltNaiveInstr | basaltVariationSizedPlain | basaltVariationSizedBytes | basaltVariationSizedRandom | basaltVariationSizedFuzz | basaltVariationSizedFuzzCmp | basaltVariationSizedHybrid | basaltVariationSizedHybridCmp | basaltNaiveInstrPlain | basaltNaiveInstrBytes | basaltNaiveInstrRandom | basaltNaiveInstrFuzz | basaltNaiveInstrFuzzCmp | basaltNaiveInstrHybrid | basaltNaiveInstrHybridCmp |
+|----------|--------:|----------:|---------------------:|-----------------:|--------------------------:|--------------------------:|---------------------------:|-------------------------:|----------------------------:|---------------------------:|------------------------------:|----------------------:|----------------------:|-----------------------:|---------------------:|------------------------:|-----------------------:|--------------------------:|
+| `SSNI_smart` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ## Bug Details
 

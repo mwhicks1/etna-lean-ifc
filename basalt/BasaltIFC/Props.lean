@@ -2,6 +2,7 @@ import Basalt.PBT.Property
 import EtnaLean.Runner
 import EtnaLean.IFC.Props
 import BasaltIFC.Gen
+import BasaltIFC.Naive
 /-!
 # ETNA IFC: the workload's property as a Basalt property
 
@@ -31,13 +32,26 @@ def basaltVariationSized : Strategy :=
   ⟨"basaltVariationSized", fun G _ => (genVariationSized : WithSize G (Variation SState)).run sizedSize,
     sizedSize⟩
 
-def strategies : List Strategy := [basaltVariationSized]
+/-- `basaltVariationSized` with the instruction drawn naively (`BasaltIFC.Naive`). -/
+def basaltNaiveInstr : Strategy :=
+  ⟨"basaltNaiveInstr", fun G _ => (genVariationNaiveSized : WithSize G (Variation SState)).run sizedSize,
+    sizedSize⟩
+
+def strategies : List Strategy := [basaltVariationSized, basaltNaiveInstr]
+
+/-- With `BASALT_DESCRIBE` set, every test fails with `<pass|fail|discard> <inputs>`, so that a
+replay by Basalt's `measure` backend reports every test's inputs, not only a failing one's. -/
+initialize describeMode : Bool ← return (← IO.getEnv "BASALT_DESCRIBE").isSome
 
 /-- The property's result as a Basalt test: `none` discards, `some b` checks `b`. -/
 def verdict [Gen G] (r : Option Bool) (inputs : Unit → List String) : PropM G Unit :=
-  match r with
+  let shown (_ : Unit) : String := "[" ++ ", ".intercalate ((inputs ()).map Etna.jsonStr) ++ "]"
+  if describeMode then
+    let tag := match r with | none => "discard" | some true => "pass" | some false => "fail"
+    throw (.fail s!"{tag} {shown ()}")
+  else match r with
   | none => assume false
-  | some b => check b ⟨fun _ => "[" ++ ", ".intercalate ((inputs ()).map Etna.jsonStr) ++ "]"⟩
+  | some b => check b ⟨shown⟩
 
 /-- The property `f` as a Basalt property, its one argument drawn from `gV` (and nothing else
 drawn, so the runner can draw the input again from the same state to shrink it). -/
